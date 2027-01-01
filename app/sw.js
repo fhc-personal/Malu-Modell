@@ -1,0 +1,7 @@
+// Bord-App ohne Netz: eigene Dateien immer vorhalten, Kartenbilder nur, wenn sie schon angesehen wurden
+const V='bord-1',K='bord-karten',GRUND=['./','index.html','manifest.webmanifest','icon.png','d/liste.bin'];
+self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(GRUND)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('bord-')&&x!==V&&x!==K).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
+const kuerzen=async()=>{const c=await caches.open(K),k=await c.keys();for(const r of k.slice(0,Math.max(0,k.length-600)))await c.delete(r)};
+self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET')return;if(/tile\.openstreetmap\.org|tiles\.openseamap\.org/.test(u.host)){e.respondWith(caches.open(K).then(async c=>{const h=await c.match(r);if(h)return h;const a=await fetch(r);if(a.ok||a.type==='opaque'){c.put(r,a.clone());if(Math.random()<.02)kuerzen()}return a}));return}
+if(u.origin!==location.origin)return;const fest=/\/d\/[0-9a-f]{24}\.bin$|\/lib\//.test(u.pathname);e.respondWith(caches.open(V).then(async c=>{const s=u.pathname;if(fest){const h=await c.match(s);if(h)return h}try{const a=await fetch(r);if(a.ok)c.put(s,a.clone());return a}catch(x){const h=await c.match(s)||(r.mode==='navigate'?await c.match('./'):null);if(h)return h;throw x}}))});
